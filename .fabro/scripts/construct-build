@@ -5,11 +5,11 @@
   construct-build 12 15      build just these issues
   construct-build --list     show what would be built, start nothing
   construct-build --again    include issues that were already built
-  construct-build --yes      do not pause for spec approval (auto-approve);
-                             a run that gets stuck is stopped, not retried
+  construct-build --yes      never ask: a run that gets stuck is stopped,
+                             not retried
 
-Issues are built one after another. Each run pauses for
-you to approve the spec unless --yes is given. The workflow itself still
+Issues are built one after another, without anyone approving the spec. A run
+asks you only when its fixes do not converge, unless --yes is given. The workflow itself still
 refuses any issue whose label was not applied by a listed maintainer, or that
 was edited after approval, so this command is only a convenience.
 
@@ -66,7 +66,7 @@ def run_issue(number, auto_approve):
     """Run the workflow attached to this terminal. Returns (result, run_id)."""
     # The workflow's own goal cannot name the issue (a run started from the web UI
     # picks its issue after the goal is fixed), so name it here.
-    goal = (f"Resolve GitHub issue #{number} of {REPO} with a reviewed spec, code, "
+    goal = (f"Resolve GitHub issue #{number} of {REPO} with a spec, reviewed code, "
             "and passing tests")
     cmd = [FABRO, "run", WORKFLOW, "-I", f"issue={number}", "--label", f"issue={number}",
            "--goal", goal, "--no-upgrade-check"]
@@ -100,7 +100,7 @@ def run_issue(number, auto_approve):
     if outcomes.get("install") != "succeeded":
         return "install failed", run_id
     if "implement" not in outcomes:
-        return "spec rejected or not approved", run_id
+        return "no usable spec", run_id
     if (outcomes.get("verify") == "succeeded" and outcomes.get("review_gate") == "succeeded"
             and status == "succeeded"):
         return "built", run_id
@@ -114,7 +114,7 @@ def main():
     parser.add_argument("issues", nargs="*", type=int, help="issue numbers (default: all approved)")
     parser.add_argument("--list", action="store_true", help="only show what would be built")
     parser.add_argument("--again", action="store_true", help="include issues already built")
-    parser.add_argument("--yes", action="store_true", help="auto-approve the spec")
+    parser.add_argument("--yes", action="store_true", help="stop a run that gets stuck instead of asking")
     args = parser.parse_args()
 
     state = load_state()
