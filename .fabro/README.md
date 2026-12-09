@@ -1,7 +1,7 @@
 # Fabro issue-to-PR pipeline
 
 This folder configures [Fabro](https://docs.fabro.sh) to turn an approved GitHub
-issue into a draft pull request: spec, human approval, code, automated checks,
+issue into a draft pull request: spec, code, automated checks,
 code review, security review where needed, PR.
 
 Nothing here runs by itself. A maintainer starts it, from the Fabro web UI or
@@ -44,21 +44,25 @@ on a machine where Fabro is installed and logged in.
       write, what the reviewer should look at first, the assumptions it
       made, a size and a risk level. A small change gets a spec of about 300
       words, anything else stays under about 900.
-   4. **Pauses for a human** to approve or reject the spec. Typing text
-      instead sends the spec back to the planner with that text as feedback.
-      A spec that starts with `DECISION NEEDED:` found more than one reading
-      of the issue; read that line first.
-   5. **Implements** the spec and its tests (balanced model). If the spec
+
+      Nobody approves the spec: a spec that has the required parts goes
+      straight to the implementer, and one that lacks them goes back to the
+      planner (three tries, then the run fails). A spec that starts with
+      `DECISION NEEDED:` found more than one reading of the issue and chose
+      one; `BEHAVIOUR REMOVED:` says the change drops something users have
+      today. Both lines are printed in the output of the **Save spec** step
+      of the run, so check them when you review the pull request.
+   4. **Implements** the spec and its tests (balanced model). If the spec
       cannot be implemented as written, the implementer says so instead of
       guessing and the run asks a human.
-   6. **Verifies** with tools only, no model: protected paths, tests present,
+   5. **Verifies** with tools only, no model: protected paths, tests present,
       syntax, install, skills lint, unit tests. It stops at the first failure
       and passes on a short summary, not the whole log. When everything
       passes it prepares the review: the complete change as one diff file, a
       brief (size, security triggers, and any loosened checks such as
       skipped or deleted tests, removed assertions and new suppression
       comments), and whether a security review is needed.
-   7. **Reviews** independently, in two steps with one job each. Each
+   6. **Reviews** independently, in two steps with one job each. Each
       reviewer has a fresh context, reads the spec, the diff file and the
       brief, writes a verdict that a script reads, and may not edit files.
       1. **Code review** (balanced model), for every change. It follows the
@@ -71,9 +75,9 @@ on a machine where Fabro is installed and logged in.
          follows the Trail of Bits `differential-review` skill in `skills/`:
          risk triage per file, git history of removed code, test coverage,
          blast radius, and attacker modelling for high-risk files.
-   8. **Fixes.** A failed check or a rejected review is written to one file,
+   7. **Fixes.** A failed check or a rejected review is written to one file,
       `/tmp/fabro/todo.md`, and goes back to the implementer, later to the
-      strong model, then steps 6 and 7 run again. A second review looks at
+      strong model, then steps 5 and 6 run again. A second review looks at
       what changed since the first, not at everything again. Nothing reaches
       the exit without passing both.
 4. On success Fabro pushes the branch `fabro/run/<run id>` and opens a draft PR
@@ -96,7 +100,7 @@ Automations cannot pass an issue number, so such a run chooses its own issue:
   approval) is skipped, never built, and the next candidate is tried.
 - The run adds `fabro-in-progress` to the issue it takes. Its last step
   replaces that with `fabro-built` (the change passed checks and review, and a
-  draft pull request follows) or `fabro-failed` (rejected spec, failed
+  draft pull request follows) or `fabro-failed` (no usable spec, failed
   install, or stopped by a human).
 - If nothing is waiting, the run ends after a few seconds at the first step
   with `NOTHING TO BUILD`.
@@ -209,8 +213,10 @@ aimed at the model, and limits what such instructions can achieve:
 
 - Only maintainer-labelled issues are accepted, and an edit after labelling
   voids the approval.
-- A human approves the spec before code is written. The spec must list any
-  suspicious instructions found in the issue.
+- No human reads the spec before code is written; the label on the issue is
+  the only human decision before the build. The spec must list any suspicious
+  instructions found in the issue, and what is built from it is still checked
+  by the steps below and by the maintainer who reviews the draft pull request.
 - An independent code reviewer checks every finished change. It does a short
   security pass and asks for a security review when in doubt;
   security-sensitive changes get the security review in any case. The verdict is read by a script
@@ -261,7 +267,7 @@ construct-build            # build every open issue labelled fabro-approved
 construct-build --list     # show what would be built, start nothing
 construct-build 12 15      # build just these issues
 construct-build --again    # include issues that were already built
-construct-build --yes      # do not pause for spec approval; stop when stuck
+construct-build --yes      # do not ask when a run gets stuck: stop it
 ```
 
 Issues are built one after another. An issue that was built is skipped next
