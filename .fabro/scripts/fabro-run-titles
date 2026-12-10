@@ -102,8 +102,22 @@ def items(reply):
 def first_step_output(run_id, node):
     """Output of the node's finished command, or None while it has not finished."""
     for event in items(api(f"/runs/{run_id}/events?limit=200")):
+        ref = None
         if event.get("event") == "command.completed" and event.get("node_id") == node:
+            # Fabro up to 0.254.
             ref = str((event.get("properties") or {}).get("output") or "")
+        else:
+            # Fabro 0.442: the step's output is in a `step.finished` record of the node.
+            item = event.get("item") or {}
+            subject = item.get("subject") or {}
+            record = item.get("record") or {}
+            body = record.get("body") if isinstance(record, dict) else None
+            body = body if isinstance(body, dict) else {}
+            name = (subject.get("node") or {}).get("name") if isinstance(subject, dict) else None
+            if body.get("event") == "step.finished" and name == node:
+                output = (body.get("outcome") or {}).get("output")
+                ref = str((output.get("stdout") if isinstance(output, dict) else output) or "")
+        if ref is not None:
             if not ref.startswith("blob://"):
                 return ref
             text = api(f"/runs/{run_id}/blobs/{ref.rsplit('/', 1)[-1]}")
