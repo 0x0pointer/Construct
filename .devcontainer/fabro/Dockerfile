@@ -1,6 +1,8 @@
-# Sandbox image for Fabro runs on Construct: Python 3.12, git, gh, and the
-# project's dependencies pre-installed so each run's setup step is fast.
-# Build from the repo root:  docker build -f .fabro/docker/Dockerfile -t construct-fabro:latest .
+# Image of the Codespace that opens a Fabro pull request for review: Python
+# 3.12, git, gh, the project's dependencies and a Postgres for the tests marked
+# `db`. It mirrors the sandbox image Fabro builds the pull request in, which is
+# defined in 0x0pointer/fabro-infrastructure (environments/construct/); keep
+# the two alike. The build context is the repo root.
 FROM python:3.12-bookworm
 
 RUN apt-get update \
@@ -22,5 +24,5 @@ RUN apt-get update \
  && service postgresql start \
  && su postgres -c "psql -c \"CREATE ROLE prsec LOGIN SUPERUSER PASSWORD 'prsec'\" -c 'CREATE DATABASE prsec OWNER prsec'" \
  && service postgresql stop
-COPY .fabro/docker/start-test-db /usr/local/bin/start-test-db
+COPY .devcontainer/fabro/start-test-db /usr/local/bin/start-test-db
 ENV PRSEC_TEST_DATABASE_URL=postgresql://prsec:prsec@localhost:5432/prsec
